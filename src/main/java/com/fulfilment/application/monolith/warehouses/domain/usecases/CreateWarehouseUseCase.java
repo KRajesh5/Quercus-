@@ -6,6 +6,8 @@ import com.fulfilment.application.monolith.warehouses.domain.ports.CreateWarehou
 import com.fulfilment.application.monolith.warehouses.domain.ports.LocationResolver;
 import com.fulfilment.application.monolith.warehouses.domain.ports.WarehouseStore;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
+import jakarta.persistence.PersistenceException;
 
 @ApplicationScoped
 public class CreateWarehouseUseCase implements CreateWarehouseOperation {
@@ -19,6 +21,7 @@ public class CreateWarehouseUseCase implements CreateWarehouseOperation {
   }
 
   @Override
+  @Transactional
   public void create(Warehouse warehouse) {
     // Validation 1: Business unit code must be unique
     Warehouse existing = warehouseStore.findByBusinessUnitCode(warehouse.businessUnitCode);
@@ -53,6 +56,26 @@ public class CreateWarehouseUseCase implements CreateWarehouseOperation {
     warehouse.createdAt = java.time.LocalDateTime.now();
 
     // All validations passed, create the warehouse
-    warehouseStore.create(warehouse);
+    try {
+      warehouseStore.create(warehouse);
+    } catch (PersistenceException pe) {
+      // Detect constraint/unique violations coming from DB and translate to application-friendly exception
+      Throwable cause = pe.getCause();
+      boolean isConstraint = false;
+      while (cause != null) {
+        String cn = cause.getClass().getName();
+        if (cn.contains("Constraint") || cn.contains("Integrity") || cn.contains("Unique")) {
+          isConstraint = true;
+          break;
+        }
+        cause = cause.getCause();
+      }
+      if (isConstraint) {
+        throw new IllegalArgumentException(
+            "Warehouse with business unit code '" + warehouse.businessUnitCode + "' already exists",
+            pe);
+      }
+      throw pe;
+    }
   }
 }

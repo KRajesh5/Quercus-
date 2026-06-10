@@ -12,6 +12,8 @@ import jakarta.transaction.Transactional;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.WebApplicationException;
 import java.util.List;
+import jakarta.ws.rs.DefaultValue;
+import jakarta.ws.rs.QueryParam;
 
 @RequestScoped
 public class WarehouseResourceImpl implements WarehouseResource {
@@ -24,6 +26,22 @@ public class WarehouseResourceImpl implements WarehouseResource {
   @Override
   public List<Warehouse> listAllWarehousesUnits() {
     return warehouseRepository.getAll().stream().map(this::toWarehouseResponse).toList();
+  }
+
+  @jakarta.ws.rs.GET
+  @jakarta.ws.rs.Path("/search")
+  @jakarta.ws.rs.Produces("application/json")
+  public List<Warehouse> searchWarehouses(
+      @QueryParam("code") String code,
+      @QueryParam("location") String location,
+      @QueryParam("minCapacity") Integer minCapacity,
+      @QueryParam("maxCapacity") Integer maxCapacity,
+      @QueryParam("includeArchived") @DefaultValue("false") boolean includeArchived) {
+    return warehouseRepository
+        .search(code, location, minCapacity, maxCapacity, includeArchived)
+        .stream()
+        .map(this::toWarehouseResponse)
+        .toList();
   }
 
   @Override

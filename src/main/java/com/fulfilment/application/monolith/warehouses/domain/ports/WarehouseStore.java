@@ -14,4 +14,11 @@ public interface WarehouseStore {
   void remove(Warehouse warehouse);
 
   Warehouse findByBusinessUnitCode(String buCode);
+
+  List<com.fulfilment.application.monolith.warehouses.domain.models.Warehouse> search(
+      String codePrefix,
+      String location,
+      Integer minCapacity,
+      Integer maxCapacity,
+      boolean includeArchived);
 }

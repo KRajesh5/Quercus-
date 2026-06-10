@@ -38,12 +38,16 @@ public class WarehouseConcurrencyIT {
   @Inject
   LocationGateway locationResolver;
 
+  @Inject
+  WarehouseReadService warehouseReadService;
+
+  //@Inject
+  @Inject
   private CreateWarehouseUseCase createWarehouseUseCase;
 
   @BeforeEach
-  @Transactional
   public void setup() {
-    createWarehouseUseCase = new CreateWarehouseUseCase(warehouseRepository, locationResolver);
+    // no-op: use CDI-injected CreateWarehouseUseCase so @Transactional works
   }
 
   /**
@@ -59,10 +63,11 @@ public class WarehouseConcurrencyIT {
     List<Future<Boolean>> futures = new ArrayList<>();
     
     for (int i = 0; i < threadCount; i++) {
+    	 Warehouse warehouse = new Warehouse();
       final int index = i;
       Future<Boolean> future = executor.submit(() -> {
         try {
-          Warehouse warehouse = new Warehouse();
+         
           warehouse.businessUnitCode = "CONCURRENT-" + index;
           warehouse.location = "AMSTERDAM-001";
           warehouse.capacity = 50;
@@ -71,6 +76,11 @@ public class WarehouseConcurrencyIT {
           createWarehouseUseCase.create(warehouse);
           return true;
         } catch (Exception e) {
+        	System.err.println(
+        		    "Failed for code: " +warehouse.businessUnitCode
+        		    		
+        		);
+        		e.printStackTrace();
           return false;
         } finally {
           latch.countDown();
@@ -141,7 +151,7 @@ public class WarehouseConcurrencyIT {
    * Test concurrent reads don't block each other (read scalability).
    */
   @Test
-  @Transactional
+  //@Transactional
   public void testConcurrentReadsAreNonBlocking() throws InterruptedException {
     // Create a warehouse first
     Warehouse warehouse = new Warehouse();
@@ -160,7 +170,7 @@ public class WarehouseConcurrencyIT {
     for (int i = 0; i < readThreadCount; i++) {
       executor.submit(() -> {
         try {
-          Warehouse found = warehouseRepository.findByBusinessUnitCode("READ-TEST-001");
+          Warehouse found = warehouseReadService.findByBusinessUnitCode("READ-TEST-001");
           if (found != null) {
             successfulReads.incrementAndGet();
           }
